@@ -1,13 +1,28 @@
+import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from app.errors import AppError, RateLimitError
+from app.redis_client import redis_client
+from app.db import SessionLocal
+from app.services.clicks import flush_clicks
 from app.routers import shorten, redirect, auth, links
+
+
+async def _click_flush_loop():
+    while True:
+        await asyncio.sleep(5)
+        async with SessionLocal() as session:
+            await flush_clicks(redis_client, session)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    yield
+    task = asyncio.create_task(_click_flush_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
 
 
 app = FastAPI(title="URL Shortener", lifespan=lifespan)
