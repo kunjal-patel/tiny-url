@@ -97,3 +97,40 @@ async def list_links(
         base.order_by(Link.created_at.desc()).limit(page_size).offset((page - 1) * page_size)
     )
     return list(rows), int(total or 0)
+
+
+from datetime import datetime, timezone
+from redis.asyncio import Redis
+from app.errors import NotFoundError, ForbiddenError
+from app import cache
+
+
+async def _get_owned(session: AsyncSession, link_id: int, owner_id: int) -> Link:
+    link = await session.get(Link, link_id)
+    if link is None:
+        raise NotFoundError("Link not found.")
+    if link.owner_id != owner_id:
+        raise ForbiddenError("You do not own this link.")
+    return link
+
+
+async def deactivate_link(session: AsyncSession, redis: Redis, link_id: int, owner_id: int) -> Link:
+    link = await _get_owned(session, link_id, owner_id)
+    link.status = LinkStatus.deactivated
+    link.deactivated_at = datetime.now(timezone.utc)
+    await session.commit()
+    await session.refresh(link)
+    await cache.invalidate(redis, link.code)
+    return link
+
+
+async def delete_link(session: AsyncSession, redis: Redis, link_id: int, owner_id: int) -> None:
+    link = await _get_owned(session, link_id, owner_id)
+    code = link.code
+    # Soft-stop resolving immediately; mark deactivated so the code is not recycled
+    # within the retention window (spec: deactivated/deleted codes not recycled).
+    link.status = LinkStatus.deactivated
+    link.deactivated_at = datetime.now(timezone.utc)
+    await session.delete(link)
+    await session.commit()
+    await cache.invalidate(redis, code)

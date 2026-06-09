@@ -35,3 +35,54 @@ async def test_anonymous_link_has_no_owner(client):
     a = await client.post("/api/shorten", json={"url": "https://anon.example/z"})
     b = await client.post("/api/shorten", json={"url": "https://anon.example/z"})
     assert a.json()["code"] != b.json()["code"]
+
+
+@pytest.mark.asyncio
+async def test_owner_can_deactivate_and_it_stops_resolving(client, fake_redis):
+    token = await _register_and_login(client, "deact@example.com")
+    h = {"Authorization": f"Bearer {token}"}
+    created = await client.post("/api/shorten", json={"url": "https://stop.example"}, headers=h)
+    link_id = created.json()["id"]
+    code = created.json()["code"]
+    await client.get(f"/{code}", follow_redirects=False)  # populate cache
+
+    r = await client.post(f"/api/links/{link_id}/deactivate", headers=h)
+    assert r.status_code == 200
+    # cache cleared
+    assert await fake_redis.get(f"redirect:{code}") is None
+    # now 410
+    gone = await client.get(f"/{code}", follow_redirects=False)
+    assert gone.status_code == 410
+
+
+@pytest.mark.asyncio
+async def test_non_owner_cannot_deactivate_403(client):
+    owner = await _register_and_login(client, "real@example.com")
+    other = await _register_and_login(client, "intruder@example.com")
+    created = await client.post("/api/shorten", json={"url": "https://guard.example"},
+                                headers={"Authorization": f"Bearer {owner}"})
+    link_id = created.json()["id"]
+    r = await client.post(f"/api/links/{link_id}/deactivate",
+                          headers={"Authorization": f"Bearer {other}"})
+    assert r.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_delete_link_returns_404_on_redirect(client):
+    token = await _register_and_login(client, "del@example.com")
+    h = {"Authorization": f"Bearer {token}"}
+    created = await client.post("/api/shorten", json={"url": "https://del.example"}, headers=h)
+    link_id = created.json()["id"]
+    code = created.json()["code"]
+    r = await client.delete(f"/api/links/{link_id}", headers=h)
+    assert r.status_code == 204
+    gone = await client.get(f"/{code}", follow_redirects=False)
+    assert gone.status_code in (404, 410)
+
+
+@pytest.mark.asyncio
+async def test_deactivate_missing_link_404(client):
+    token = await _register_and_login(client, "missing@example.com")
+    r = await client.post("/api/links/999999/deactivate",
+                          headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 404
