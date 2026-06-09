@@ -42,3 +42,23 @@ async def authenticate(session: AsyncSession, email: str, password: str) -> User
     if user is None or not verify_password(password, user.password_hash):
         raise AuthError("Invalid email or password.")  # generic — don't reveal which field
     return user
+
+
+from redis.asyncio import Redis
+from app.config import get_settings
+from app.security import create_access_token, create_refresh_token, decode_refresh_token
+
+_REVOKED_PREFIX = "revoked_refresh:"
+
+
+def issue_tokens(user_id: int, jti: str) -> tuple[str, str]:
+    return create_access_token(user_id), create_refresh_token(user_id, jti)
+
+
+async def revoke_refresh(redis: Redis, jti: str) -> None:
+    ttl = get_settings().refresh_token_ttl_seconds
+    await redis.set(f"{_REVOKED_PREFIX}{jti}", "1", ex=ttl)
+
+
+async def is_refresh_revoked(redis: Redis, jti: str) -> bool:
+    return await redis.exists(f"{_REVOKED_PREFIX}{jti}") == 1
