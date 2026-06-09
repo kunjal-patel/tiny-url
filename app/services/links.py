@@ -75,3 +75,25 @@ async def _create_with_generated_code(session, destination, owner_id) -> Link:
         await session.refresh(link)
         return link
     raise RuntimeError("Could not generate a unique code") from last_error
+
+
+async def list_links(
+    session: AsyncSession,
+    *,
+    owner_id: int,
+    query: str | None,
+    page: int,
+    page_size: int,
+) -> tuple[list[Link], int]:
+    from sqlalchemy import func, or_
+    base = select(Link).where(Link.owner_id == owner_id)
+    if query:
+        like = f"%{query}%"
+        base = base.where(or_(Link.destination.ilike(like), Link.code.ilike(like)))
+    total = await session.scalar(
+        select(func.count()).select_from(base.subquery())
+    )
+    rows = await session.scalars(
+        base.order_by(Link.created_at.desc()).limit(page_size).offset((page - 1) * page_size)
+    )
+    return list(rows), int(total or 0)
