@@ -6,7 +6,18 @@ export function ShortenForm({ onCreated, showNewCode = false }: { onCreated?: ()
   const [url, setUrl] = useState('');
   const [alias, setAlias] = useState('');
   const [newCode, setNewCode] = useState(false);
+  const [copied, setCopied] = useState(false);
   const mutation = useShorten();
+
+  function copy(text: string) {
+    navigator.clipboard?.writeText(text).then(
+      () => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      },
+      () => {},
+    );
+  }
 
   function errorMessage(err: unknown): string {
     if (err instanceof ApiException) {
@@ -43,7 +54,7 @@ export function ShortenForm({ onCreated, showNewCode = false }: { onCreated?: ()
         <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="my-brand" />
       </label>
       {showNewCode && (
-        <label>
+        <label className="inline">
           <input type="checkbox" checked={newCode} onChange={(e) => setNewCode(e.target.checked)} />
           Force a new code (skip de-duplication)
         </label>
@@ -54,9 +65,12 @@ export function ShortenForm({ onCreated, showNewCode = false }: { onCreated?: ()
 
       {mutation.isError && <p role="alert">{errorMessage(mutation.error)}</p>}
       {mutation.isSuccess && (
-        <p>
-          Short URL:{' '}
+        <p className="result">
+          <span className="result-label">Short URL:</span>
           <a href={mutation.data.short_url}>{mutation.data.short_url}</a>
+          <button type="button" className="secondary small" onClick={() => copy(mutation.data.short_url)}>
+            {copied ? 'Copied!' : 'Copy'}
+          </button>
         </p>
       )}
     </form>

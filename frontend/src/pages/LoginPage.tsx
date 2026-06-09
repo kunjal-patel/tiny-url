@@ -27,20 +27,23 @@ export function LoginPage() {
 
   return (
     <main>
-      <h1>Log in</h1>
-      <form onSubmit={handleSubmit}>
-        <label>
-          Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <label>
-          Password
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        <button type="submit">Log in</button>
-        {error && <p role="alert">{error}</p>}
-      </form>
-      <p>No account? <Link to="/register">Register</Link></p>
+      <div className="card card-narrow">
+        <h1>Log in</h1>
+        <p className="muted" style={{ marginTop: 0 }}>Welcome back. Sign in to manage your links.</p>
+        <form onSubmit={handleSubmit}>
+          <label>
+            Email
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <label>
+            Password
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          <button type="submit">Log in</button>
+          {error && <p role="alert">{error}</p>}
+        </form>
+        <p className="muted" style={{ marginBottom: 0 }}>No account? <Link to="/register">Register</Link></p>
+      </div>
     </main>
   );
 }

@@ -5,11 +5,14 @@ export function NavBar() {
   const { isAuthenticated, logout } = useAuth();
   return (
     <nav>
-      <Link to="/">Home</Link>
+      <Link to="/" className="brand">
+        <span className="brand-mark">🔗</span>
+        Short.ly
+      </Link>
       {isAuthenticated ? (
         <>
           <Link to="/dashboard">Dashboard</Link>
-          <button type="button" onClick={() => logout()}>Log out</button>
+          <button type="button" className="secondary small" onClick={() => logout()}>Log out</button>
         </>
       ) : (
         <>

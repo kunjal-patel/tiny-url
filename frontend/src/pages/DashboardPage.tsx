@@ -24,16 +24,24 @@ export function DashboardPage() {
   return (
     <main>
       <h1>My links</h1>
-      <ShortenForm onCreated={refresh} showNewCode />
-      <SearchBar
-        value={query}
-        onChange={(v) => {
-          setQuery(v);
-          setPage(1);
-        }}
-      />
+      <p className="muted" style={{ marginTop: 0 }}>Create, search, and manage your shortened links.</p>
+
+      <div className="card">
+        <ShortenForm onCreated={refresh} showNewCode />
+      </div>
+
+      <div className="toolbar">
+        <SearchBar
+          value={query}
+          onChange={(v) => {
+            setQuery(v);
+            setPage(1);
+          }}
+        />
+      </div>
+
       {isLoading ? (
-        <p>Loading…</p>
+        <p className="empty">Loading…</p>
       ) : (
         <>
           <LinkTable

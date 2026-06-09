@@ -11,14 +11,14 @@ export function Pagination({
 }) {
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
   return (
-    <div>
-      <button type="button" onClick={() => onPage(page - 1)} disabled={page <= 1}>
+    <div className="pagination">
+      <button type="button" className="secondary small" onClick={() => onPage(page - 1)} disabled={page <= 1}>
         Previous
       </button>
       <span>
         Page {page} of {lastPage}
       </span>
-      <button type="button" onClick={() => onPage(page + 1)} disabled={page >= lastPage}>
+      <button type="button" className="secondary small" onClick={() => onPage(page + 1)} disabled={page >= lastPage}>
         Next
       </button>
     </div>
