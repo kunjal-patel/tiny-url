@@ -24,7 +24,7 @@ export function DashboardPage() {
   return (
     <main>
       <h1>My links</h1>
-      <ShortenForm onCreated={refresh} />
+      <ShortenForm onCreated={refresh} showNewCode />
       <SearchBar
         value={query}
         onChange={(v) => {

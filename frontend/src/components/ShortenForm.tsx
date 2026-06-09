@@ -2,9 +2,10 @@ import { FormEvent, useState } from 'react';
 import { useShorten } from '../hooks/useShorten';
 import { ApiException } from '../api/types';
 
-export function ShortenForm({ onCreated }: { onCreated?: () => void }) {
+export function ShortenForm({ onCreated, showNewCode = false }: { onCreated?: () => void; showNewCode?: boolean }) {
   const [url, setUrl] = useState('');
   const [alias, setAlias] = useState('');
+  const [newCode, setNewCode] = useState(false);
   const mutation = useShorten();
 
   function errorMessage(err: unknown): string {
@@ -20,7 +21,7 @@ export function ShortenForm({ onCreated }: { onCreated?: () => void }) {
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     mutation.mutate(
-      { url: url.trim(), alias: alias.trim() || undefined },
+      { url: url.trim(), alias: alias.trim() || undefined, new_code: newCode || undefined },
       {
         onSuccess: () => {
           setUrl('');
@@ -41,6 +42,12 @@ export function ShortenForm({ onCreated }: { onCreated?: () => void }) {
         Custom alias (optional)
         <input value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="my-brand" />
       </label>
+      {showNewCode && (
+        <label>
+          <input type="checkbox" checked={newCode} onChange={(e) => setNewCode(e.target.checked)} />
+          Force a new code (skip de-duplication)
+        </label>
+      )}
       <button type="submit" disabled={mutation.isPending}>
         {mutation.isPending ? 'Shortening…' : 'Shorten'}
       </button>

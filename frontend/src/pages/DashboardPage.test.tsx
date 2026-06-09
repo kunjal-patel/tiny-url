@@ -45,4 +45,13 @@ describe('DashboardPage', () => {
     expect(await screen.findByText('https://banana.example')).toBeInTheDocument();
     expect(screen.queryByText('https://apple.example')).not.toBeInTheDocument();
   });
+
+  it('deactivates a link from the table', async () => {
+    renderDash();
+    await userEvent.type(screen.getByLabelText(/long url/i), 'https://kill.example');
+    await userEvent.click(screen.getByRole('button', { name: /^shorten$/i }));
+    await screen.findByText('https://kill.example');
+    await userEvent.click(screen.getByRole('button', { name: /deactivate/i }));
+    expect(await screen.findByText(/deactivated/i)).toBeInTheDocument();
+  });
 });
