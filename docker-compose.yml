@@ -32,5 +32,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@db:5432/urlshortener
       REDIS_URL: redis://redis:6379/0
       BASE_URL: http://localhost:8085
+      # High anon limit so the k6 load test isn't throttled; tune down for prod.
+      RATE_LIMIT_SHORTEN_ANON: "1000000/60"
     ports:
       - "8085:8000"
