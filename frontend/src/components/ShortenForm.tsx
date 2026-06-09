@@ -21,7 +21,13 @@ export function ShortenForm({ onCreated }: { onCreated?: () => void }) {
     e.preventDefault();
     mutation.mutate(
       { url: url.trim(), alias: alias.trim() || undefined },
-      { onSuccess: () => onCreated?.() },
+      {
+        onSuccess: () => {
+          setUrl('');
+          setAlias('');
+          onCreated?.();
+        },
+      },
     );
   }
 
