@@ -1,0 +1,77 @@
+import re
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.config import get_settings
+from app.models import Link, LinkStatus
+from app.codes import generate_code, is_reserved
+from app.urlnorm import normalize_url
+from app.safety import get_screener
+from app.errors import MaliciousURLError, AliasTakenError, AliasReservedError, ValidationError
+
+_ALIAS_RE = re.compile(r"^[A-Za-z0-9_-]{3,30}$")
+
+
+async def create_link(
+    session: AsyncSession,
+    *,
+    url: str,
+    owner_id: int | None,
+    alias: str | None = None,
+    new_code: bool = False,
+) -> Link:
+    settings = get_settings()
+    destination = normalize_url(url)
+
+    screener = get_screener()
+    if not await screener.is_safe(destination):
+        raise MaliciousURLError("This destination is flagged as unsafe.")
+
+    # Authenticated dedup: return the user's existing active link for this URL.
+    if owner_id is not None and settings.dedup_authenticated and not new_code and alias is None:
+        existing = await session.scalar(
+            select(Link).where(
+                Link.owner_id == owner_id,
+                Link.destination == destination,
+                Link.status == LinkStatus.active,
+            )
+        )
+        if existing is not None:
+            return existing
+
+    if alias is not None:
+        return await _create_with_alias(session, destination, owner_id, alias)
+    return await _create_with_generated_code(session, destination, owner_id)
+
+
+async def _create_with_alias(session, destination, owner_id, alias) -> Link:
+    if not _ALIAS_RE.fullmatch(alias):
+        raise ValidationError("Alias must be 3–30 chars of [A-Za-z0-9_-].")
+    if is_reserved(alias):
+        raise AliasReservedError("That alias is reserved.")
+    link = Link(code=alias, destination=destination, owner_id=owner_id, is_custom_alias=True)
+    session.add(link)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise AliasTakenError("That alias is already taken.")
+    await session.refresh(link)
+    return link
+
+
+async def _create_with_generated_code(session, destination, owner_id) -> Link:
+    settings = get_settings()
+    last_error: Exception | None = None
+    for _ in range(settings.code_collision_retries):
+        link = Link(code=generate_code(), destination=destination, owner_id=owner_id)
+        session.add(link)
+        try:
+            await session.commit()
+        except IntegrityError as exc:
+            await session.rollback()
+            last_error = exc
+            continue
+        await session.refresh(link)
+        return link
+    raise RuntimeError("Could not generate a unique code") from last_error
