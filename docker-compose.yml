@@ -21,3 +21,16 @@ services:
       interval: 3s
       timeout: 3s
       retries: 10
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@db:5432/urlshortener
+      REDIS_URL: redis://redis:6379/0
+      BASE_URL: http://localhost:8085
+    ports:
+      - "8085:8000"
