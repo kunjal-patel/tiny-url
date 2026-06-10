@@ -19,13 +19,20 @@ Both containers run in **one** task and share `localhost`; nginx proxies to `127
 talks to nginx. Runtime config (the `.env` contract: `DATABASE_URL`, `REDIS_URL`, `BASE_URL`,
 `JWT_SECRET`) lives in SSM Parameter Store and is injected into the app container.
 
+## State
+
+State is **local** by default — `infra/terraform.tfstate` on disk (gitignored).
+No S3 bucket or extra AWS setup is needed to `terraform init`; this suits a solo POC.
+
+To move to shared/remote state (so CI and your machine share one state file):
+run `AWS_REGION=<region> STATE_BUCKET=<unique> ./infra/bootstrap.sh`, swap the
+`backend "local" {}` block in [`infra/versions.tf`](../infra/versions.tf) for the
+`backend "s3"` block (bucket + region from bootstrap), then `terraform init -migrate-state`.
+
 ## One-time bootstrap
 
-1. Create the Terraform state backend:
-   `AWS_REGION=<region> STATE_BUCKET=<unique> ./infra/bootstrap.sh`
-   then set the bucket/region in [`infra/versions.tf`](../infra/versions.tf).
-2. Ensure the GitHub OIDC provider exists (account-global):
-   `aws iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com --client-id-list sts.amazonaws.com`
+Ensure the GitHub OIDC provider exists (account-global), needed by the CI deploy role:
+`aws iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com --client-id-list sts.amazonaws.com`
 
 ## Apply
 
@@ -60,9 +67,8 @@ deployments, move migrations to a dedicated one-off ECS task to avoid concurrent
 ```bash
 cd infra && terraform destroy
 ```
-This removes everything **except** the state backend (the S3 bucket from
-`bootstrap.sh`; locking uses S3-native lockfiles, so there is no DynamoDB table),
-which you delete manually if no longer needed. `skip_final_snapshot` and
+This removes everything Terraform manages. State is local (`infra/terraform.tfstate`),
+so there is no separate backend to clean up. `skip_final_snapshot` and
 `deletion_protection = false` on RDS mean the database is destroyed without a final snapshot —
 fine for a POC, change for anything real.
 
