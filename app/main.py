@@ -1,19 +1,25 @@
 import asyncio
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
-from app.errors import AppError, RateLimitError
-from app.redis_client import redis_client
-from app.db import SessionLocal
-from app.services.clicks import flush_clicks
-from app.routers import shorten, redirect, auth, links
+from fastapi import FastAPI
+from app.core.exceptions import register_exception_handlers
+from app.db.redis.client import redis_client
+from app.db.postgres.session import SessionLocal
+from app.services.click_service import flush_clicks, flush_clicks_safe
+from app.api.router import router as api_router
+from app.api.v1.endpoints import redirect
+
+
+async def _flush_once() -> int:
+    async with SessionLocal() as session:
+        return await flush_clicks(redis_client, session)
 
 
 async def _click_flush_loop():
+    # asyncio.CancelledError must propagate to stop the loop on shutdown;
+    # every other error is swallowed per-tick so one failure can't kill it.
     while True:
         await asyncio.sleep(5)
-        async with SessionLocal() as session:
-            await flush_clicks(redis_client, session)
+        await flush_clicks_safe(_flush_once)
 
 
 @asynccontextmanager
@@ -27,17 +33,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="URL Shortener", lifespan=lifespan)
 
-
-@app.exception_handler(AppError)
-async def app_error_handler(request: Request, exc: AppError):
-    headers = {}
-    if isinstance(exc, RateLimitError):
-        headers["Retry-After"] = str(exc.retry_after)
-    return JSONResponse(
-        {"error": exc.code, "message": exc.message},
-        status_code=exc.status_code,
-        headers=headers,
-    )
+register_exception_handlers(app)
 
 
 @app.get("/health")
@@ -45,7 +41,6 @@ async def health():
     return {"status": "ok"}
 
 
-app.include_router(shorten.router)
-app.include_router(auth.router)     # Task 12/13
-app.include_router(links.router)    # Task 16/17
-app.include_router(redirect.router)  # MUST be last: catch-all /{code}
+app.include_router(api_router)
+# Redirect catch-all (/{code}) MUST be registered last so /api routes match first.
+app.include_router(redirect.router)

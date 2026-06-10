@@ -1,12 +1,12 @@
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db import get_session
-from app.config import get_settings
-from app.schemas import ShortenRequest, LinkOut
-from app.services.links import create_link
-from app.deps import optional_user, get_limiter, client_ip
-from app.ratelimit import RateLimiter, parse_rule
-from app.models import User
+from app.db.postgres.session import get_postgres_db
+from app.core.config import get_settings
+from app.core.dependencies import optional_user, get_limiter, client_ip
+from app.schemas.link import ShortenRequest, LinkOut
+from app.services.link_service import create_link
+from app.utils.ratelimit import RateLimiter, parse_rule
+from app.models.user import User
 
 router = APIRouter(prefix="/api", tags=["shorten"])
 
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api", tags=["shorten"])
 async def shorten(
     body: ShortenRequest,
     request: Request,
-    session: AsyncSession = Depends(get_session),
+    session: AsyncSession = Depends(get_postgres_db),
     user: User | None = Depends(optional_user),
     limiter: RateLimiter = Depends(get_limiter),
 ):

@@ -1,5 +1,5 @@
 import pytest
-from app.safety import DenyListScreener, get_screener
+from app.utils.safety import DenyListScreener, get_screener
 
 
 @pytest.mark.asyncio

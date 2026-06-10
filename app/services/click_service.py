@@ -1,7 +1,11 @@
+import logging
+from typing import Awaitable, Callable
 from redis.asyncio import Redis
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.models import Link
+from app.models.link import Link
+
+logger = logging.getLogger(__name__)
 
 _PENDING = "clicks:pending"
 
@@ -25,3 +29,15 @@ async def flush_clicks(redis: Redis, session: AsyncSession) -> int:
         )
     await session.commit()
     return len(pending)
+
+
+async def flush_clicks_safe(flush: Callable[[], Awaitable[int]]) -> int:
+    """Run one flush, swallowing and logging any error so a single transient
+    failure never kills the long-running background worker. Returns the number
+    of codes flushed, or 0 on failure. (Prod bug fix: the previous `while True`
+    loop had no guard and died permanently on the first exception.)"""
+    try:
+        return await flush()
+    except Exception:
+        logger.exception("click flush failed; will retry on next tick")
+        return 0

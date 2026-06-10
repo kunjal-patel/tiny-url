@@ -2,8 +2,8 @@ import pytest
 import fakeredis.aioredis
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine, AsyncSession
-from app.db import Base, get_session
-from app.redis_client import get_redis
+from app.db.postgres.session import Base, get_postgres_db
+from app.db.redis.client import get_redis
 from app.main import app
 
 TEST_DB_URL = "postgresql+asyncpg://postgres:postgres@localhost:5433/urlshortener_test"
@@ -46,7 +46,7 @@ async def client(engine, fake_redis):
     async def _override_redis():
         return fake_redis
 
-    app.dependency_overrides[get_session] = _override_session
+    app.dependency_overrides[get_postgres_db] = _override_session
     app.dependency_overrides[get_redis] = _override_redis
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as c:

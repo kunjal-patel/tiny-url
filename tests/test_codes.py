@@ -1,5 +1,5 @@
 import re
-from app.codes import generate_code, is_reserved, RESERVED_WORDS
+from app.utils.codes import generate_code, is_reserved, RESERVED_WORDS
 
 
 def test_generated_code_is_base62_and_correct_length():

@@ -1,8 +1,8 @@
 import pytest
 from app.models import User
-from app.security import hash_password
-from app.services.links import create_link
-from app.errors import ValidationError, MaliciousURLError, AliasTakenError
+from app.core.security import hash_password
+from app.services.link_service import create_link
+from app.core.exceptions import ValidationError, MaliciousURLError, AliasTakenError
 
 
 async def _make_user(session, email="svc@example.com") -> int:

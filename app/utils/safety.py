@@ -1,6 +1,6 @@
 from typing import Protocol
 from urllib.parse import urlparse
-from app.config import get_settings
+from app.core.config import get_settings
 
 
 class SafetyScreener(Protocol):

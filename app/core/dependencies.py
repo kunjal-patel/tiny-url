@@ -1,12 +1,12 @@
 from fastapi import Depends, Header, Request
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db import get_session
-from app.redis_client import get_redis
-from app.models import User
-from app.security import decode_access_token
-from app.errors import AuthError
-from app.ratelimit import RateLimiter
+from app.db.postgres.session import get_postgres_db
+from app.db.redis.client import get_redis
+from app.models.user import User
+from app.core.security import decode_access_token
+from app.core.exceptions import AuthError
+from app.utils.ratelimit import RateLimiter
 
 
 async def get_limiter(redis: Redis = Depends(get_redis)) -> RateLimiter:
@@ -22,7 +22,7 @@ def client_ip(request: Request) -> str:
 
 async def optional_user(
     authorization: str | None = Header(default=None),
-    session: AsyncSession = Depends(get_session),
+    session: AsyncSession = Depends(get_postgres_db),
 ) -> User | None:
     if not authorization or not authorization.lower().startswith("bearer "):
         return None

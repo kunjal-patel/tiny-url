@@ -86,3 +86,57 @@ async def test_deactivate_missing_link_404(client):
     r = await client.post("/api/links/999999/deactivate",
                           headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_owner_can_reactivate_and_it_resolves_again(client, fake_redis):
+    token = await _register_and_login(client, "react@example.com")
+    h = {"Authorization": f"Bearer {token}"}
+    created = await client.post("/api/shorten", json={"url": "https://back.example"}, headers=h)
+    link_id = created.json()["id"]
+    code = created.json()["code"]
+
+    await client.post(f"/api/links/{link_id}/deactivate", headers=h)
+    assert (await client.get(f"/{code}", follow_redirects=False)).status_code == 410
+
+    r = await client.post(f"/api/links/{link_id}/reactivate", headers=h)
+    assert r.status_code == 200
+    assert r.json()["status"] == "active"
+    # resolves again
+    ok = await client.get(f"/{code}", follow_redirects=False)
+    assert ok.status_code == 302
+
+
+@pytest.mark.asyncio
+async def test_non_owner_cannot_reactivate_403(client):
+    owner = await _register_and_login(client, "rowner@example.com")
+    other = await _register_and_login(client, "rintruder@example.com")
+    created = await client.post("/api/shorten", json={"url": "https://rguard.example"},
+                                headers={"Authorization": f"Bearer {owner}"})
+    link_id = created.json()["id"]
+    await client.post(f"/api/links/{link_id}/deactivate",
+                      headers={"Authorization": f"Bearer {owner}"})
+    r = await client.post(f"/api/links/{link_id}/reactivate",
+                          headers={"Authorization": f"Bearer {other}"})
+    assert r.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_reactivate_keeps_code_unique(client):
+    """Reactivating must not duplicate the code; it reuses the same row/code."""
+    token = await _register_and_login(client, "uniq@example.com")
+    h = {"Authorization": f"Bearer {token}"}
+    created = await client.post("/api/shorten", json={"url": "https://uniq.example"}, headers=h)
+    link_id = created.json()["id"]
+    code = created.json()["code"]
+    await client.post(f"/api/links/{link_id}/deactivate", headers=h)
+    r = await client.post(f"/api/links/{link_id}/reactivate", headers=h)
+    assert r.json()["code"] == code  # same code, no new link created
+
+
+@pytest.mark.asyncio
+async def test_reactivate_missing_link_404(client):
+    token = await _register_and_login(client, "rmissing@example.com")
+    r = await client.post("/api/links/999999/reactivate",
+                          headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 404

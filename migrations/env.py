@@ -21,7 +21,7 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 # add your model's MetaData object here for 'autogenerate' support
-from app.db import Base
+from app.db.postgres.session import Base
 import app.models  # noqa: F401  ensure models are imported so metadata is populated
 
 target_metadata = Base.metadata

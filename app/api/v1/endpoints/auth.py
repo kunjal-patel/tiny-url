@@ -1,29 +1,29 @@
 import uuid
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db import get_session
-from app.redis_client import get_redis
-from app.config import get_settings
-from app.schemas import RegisterRequest, LoginRequest, TokenPair, RefreshRequest
-from app.services.auth import register, authenticate, issue_tokens, revoke_refresh, is_refresh_revoked
-from app.security import decode_refresh_token, create_access_token
-from app.deps import get_limiter, client_ip
-from app.ratelimit import RateLimiter, parse_rule
-from app.errors import AuthError
+from app.db.postgres.session import get_postgres_db
+from app.db.redis.client import get_redis
+from app.core.config import get_settings
+from app.core.dependencies import get_limiter, client_ip
+from app.core.exceptions import AuthError
+from app.core.security import decode_refresh_token, create_access_token
+from app.schemas.user import RegisterRequest, LoginRequest, UserOut
+from app.schemas.base import TokenPair, RefreshRequest
+from app.services.auth_service import (
+    register,
+    authenticate,
+    issue_tokens,
+    revoke_refresh,
+    is_refresh_revoked,
+)
+from app.utils.ratelimit import RateLimiter, parse_rule
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-class UserOut(BaseModel):
-    id: int
-    email: str
-    model_config = {"from_attributes": True}
-
-
 @router.post("/register", response_model=UserOut, status_code=201)
-async def register_endpoint(body: RegisterRequest, session: AsyncSession = Depends(get_session)):
+async def register_endpoint(body: RegisterRequest, session: AsyncSession = Depends(get_postgres_db)):
     return await register(session, body.email, body.password)
 
 
@@ -31,7 +31,7 @@ async def register_endpoint(body: RegisterRequest, session: AsyncSession = Depen
 async def login_endpoint(
     body: LoginRequest,
     request: Request,
-    session: AsyncSession = Depends(get_session),
+    session: AsyncSession = Depends(get_postgres_db),
     limiter: RateLimiter = Depends(get_limiter),
 ):
     settings = get_settings()

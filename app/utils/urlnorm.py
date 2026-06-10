@@ -1,6 +1,6 @@
 from urllib.parse import urlparse
-from app.config import get_settings
-from app.errors import ValidationError
+from app.core.config import get_settings
+from app.core.exceptions import ValidationError
 
 _ALLOWED_SCHEMES = {"http", "https"}
 

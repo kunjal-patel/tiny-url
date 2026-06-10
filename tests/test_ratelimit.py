@@ -1,7 +1,7 @@
 import pytest
 import fakeredis.aioredis
-from app.ratelimit import RateLimiter
-from app.errors import RateLimitError
+from app.utils.ratelimit import RateLimiter
+from app.core.exceptions import RateLimitError
 
 
 @pytest.fixture
@@ -36,5 +36,5 @@ async def test_separate_keys_are_independent(redis):
 
 
 def test_parse_rule():
-    from app.ratelimit import parse_rule
+    from app.utils.ratelimit import parse_rule
     assert parse_rule("10/60") == (10, 60)

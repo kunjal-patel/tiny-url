@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from jose import jwt
 from passlib.context import CryptContext
-from app.config import get_settings
+from app.core.config import get_settings
 
 _pwd = CryptContext(schemes=["argon2", "bcrypt"], deprecated="auto")
 

@@ -1,6 +1,6 @@
 import pytest
-from app.urlnorm import normalize_url
-from app.errors import ValidationError
+from app.utils.urlnorm import normalize_url
+from app.core.exceptions import ValidationError
 
 
 def test_adds_https_when_no_scheme():

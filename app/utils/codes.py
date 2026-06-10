@@ -1,5 +1,5 @@
 import secrets
-from app.config import get_settings
+from app.core.config import get_settings
 
 _ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"  # Base62
 

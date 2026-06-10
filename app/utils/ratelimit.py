@@ -1,5 +1,5 @@
 from redis.asyncio import Redis
-from app.errors import RateLimitError
+from app.core.exceptions import RateLimitError
 
 
 def parse_rule(rule: str) -> tuple[int, int]:

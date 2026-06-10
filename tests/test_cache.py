@@ -1,5 +1,5 @@
 import pytest
-from app.cache import get_cached_destination
+from app.db.redis.cache import get_cached_destination
 
 
 @pytest.mark.asyncio
