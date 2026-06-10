@@ -60,8 +60,9 @@ deployments, move migrations to a dedicated one-off ECS task to avoid concurrent
 ```bash
 cd infra && terraform destroy
 ```
-This removes everything **except** the state backend (S3 bucket + DynamoDB table from
-`bootstrap.sh`), which you delete manually if no longer needed. `skip_final_snapshot` and
+This removes everything **except** the state backend (the S3 bucket from
+`bootstrap.sh`; locking uses S3-native lockfiles, so there is no DynamoDB table),
+which you delete manually if no longer needed. `skip_final_snapshot` and
 `deletion_protection = false` on RDS mean the database is destroyed without a final snapshot —
 fine for a POC, change for anything real.
 
