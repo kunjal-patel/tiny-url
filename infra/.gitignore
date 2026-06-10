@@ -1,0 +1,8 @@
+# Never commit real variable values, local state, or provider plugins.
+*.tfvars
+!*.tfvars.example
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+crash.log
