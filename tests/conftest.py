@@ -1,3 +1,5 @@
+import os
+
 import pytest
 import fakeredis.aioredis
 from httpx import AsyncClient, ASGITransport
@@ -6,7 +8,12 @@ from app.db.postgres.session import Base, get_postgres_db
 from app.db.redis.client import get_redis
 from app.main import app
 
-TEST_DB_URL = "postgresql+asyncpg://postgres:postgres@localhost:5433/urlshortener_test"
+# CI overrides this via TEST_DATABASE_URL (its Postgres listens on 5432);
+# local dev keeps the 5433 default from docker-compose port remap.
+TEST_DB_URL = os.getenv(
+    "TEST_DATABASE_URL",
+    "postgresql+asyncpg://postgres:postgres@localhost:5433/urlshortener_test",
+)
 
 
 @pytest.fixture
