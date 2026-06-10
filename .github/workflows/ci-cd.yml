@@ -65,3 +65,28 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository }}:${{ github.sha }}
             ghcr.io/${{ github.repository }}:latest
+
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      REDIS_URL: ${{ secrets.REDIS_URL }}
+      BASE_URL: ${{ secrets.BASE_URL }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate deployment config (the .env contract)
+        run: bash scripts/validate-env.sh
+
+      - name: Deploy
+        run: |
+          echo "Deploying ghcr.io/${{ github.repository }}:${{ github.sha }}"
+          # PLACEHOLDER: no target host is provisioned for this POC.
+          # Replace this step with the real deploy, e.g. SSH + `docker compose pull && up -d`,
+          # or `flyctl deploy`, etc. The image is already published to GHCR by the build job,
+          # and the four required config keys above are validated and available as env vars.
+          echo "Deploy step is a placeholder — image is published; wire a target host here."
