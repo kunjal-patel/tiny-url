@@ -1,0 +1,17 @@
+# Gitleaks config — extends the default rules, adds a narrow allowlist for
+# the repo's intentional dev/test placeholder values. Keep entries specific
+# and commented (repo guardrail: suppressions must be narrow and auditable).
+title = "url-shortener gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Intentional dev/test placeholders — not real secrets"
+regexes = [
+  '''dev-secret-change-me''',                       # default jwt_secret in app/core/config.py (guarded at startup by validate_security_config)
+  '''postgres:postgres@localhost''',                # local/CI test DB DSN
+]
+paths = [
+  '''\.env\.example$''',                            # example env file, placeholders only
+]
