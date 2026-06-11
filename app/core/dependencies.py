@@ -7,6 +7,7 @@ from app.models.user import User
 from app.core.security import decode_access_token
 from app.core.exceptions import AuthError
 from app.utils.ratelimit import RateLimiter
+from app.core.config import get_settings
 
 
 async def get_limiter(redis: Redis = Depends(get_redis)) -> RateLimiter:
@@ -14,9 +15,11 @@ async def get_limiter(redis: Redis = Depends(get_redis)) -> RateLimiter:
 
 
 def client_ip(request: Request) -> str:
-    fwd = request.headers.get("x-forwarded-for")
-    if fwd:
-        return fwd.split(",")[0].strip()
+    settings = get_settings()
+    if settings.trust_forwarded_for:
+        fwd = request.headers.get("x-forwarded-for")
+        if fwd:
+            return fwd.split(",")[0].strip()
     return request.client.host if request.client else "unknown"
 
 
