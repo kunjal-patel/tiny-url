@@ -40,8 +40,46 @@ jobs:
       - name: Run tests
         run: pytest -q
 
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # gitleaks needs full history to scan commits
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package + security scanners
+        run: |
+          pip install -e .
+          pip install bandit pip-audit
+
+      - name: Bandit SAST (fail on medium+ severity)
+        run: bandit -c pyproject.toml -r app -ll -q
+
+      - name: pip-audit (runtime dependency CVEs)
+        # Audit the installed environment, skipping the local editable package
+        # (url-shortener is not on PyPI and cannot be audited). Ignored IDs are
+        # tooling-only CVEs that are NOT shipped in the runtime image:
+        #   PYSEC-2026-196 -> pip       (build tool)
+        #   CVE-2025-71176 -> pytest    (test-only dependency)
+        # Add new --ignore-vuln entries only with a justification comment.
+        run: >-
+          pip-audit --progress-spinner off
+          --skip-editable
+          --ignore-vuln PYSEC-2026-196
+          --ignore-vuln CVE-2025-71176
+
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   build:
-    needs: test
+    needs: [test, security]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
