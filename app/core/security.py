@@ -40,7 +40,12 @@ def create_refresh_token(user_id: int, jti: str) -> str:
 
 def _decode(token: str, expected_type: str) -> dict:
     s = get_settings()
-    payload = jwt.decode(token, s.jwt_secret, algorithms=[s.jwt_algorithm])
+    payload = jwt.decode(
+        token,
+        s.jwt_secret,
+        algorithms=[s.jwt_algorithm],
+        options={"require": ["exp", "iat", "sub", "type"]},
+    )
     if payload.get("type") != expected_type:
         raise ValueError("wrong token type")
     return payload

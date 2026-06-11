@@ -29,9 +29,12 @@ async def optional_user(
     token = authorization.split(" ", 1)[1]
     try:
         payload = decode_access_token(token)
+        user_id = int(payload["sub"])
     except Exception:
+        # Fail closed: any decode/claim error yields an anonymous request,
+        # which current_user turns into a 401 — never a 500.
         return None
-    user = await session.get(User, int(payload["sub"]))
+    user = await session.get(User, user_id)
     return user
 
 
