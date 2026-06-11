@@ -31,3 +31,10 @@ packages = ["app"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+
+[tool.bandit]
+# Scan only first-party application code; tests use asserts and fixtures
+# that legitimately trip bandit heuristics.
+exclude_dirs = ["tests", ".venv", "migrations", "loadtest"]
+# B101 (assert_used) is irrelevant for app code (we don't assert there); no skips needed yet.
+# Add narrowly-scoped skips here with a comment justifying each, per repo guardrails.
