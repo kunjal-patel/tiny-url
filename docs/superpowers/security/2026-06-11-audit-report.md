@@ -12,8 +12,9 @@
 | F2 | `X-Forwarded-For` trusted unconditionally → rate-limit bypass via header spoofing | High | PARTIALLY CLOSED | `tests/test_security_ratelimit.py` | XFF trust now opt-in (trust_forwarded_for, default False) — see app/core/dependencies.py; proxy-aware handling completed in Plan B Task 2 |
 | F3 | Default `jwt_secret` and `screening_fail_open=True` ship as defaults with no startup guard | High | OPEN | n/a (config review) | Plan B Task 3 |
 | F4 | Destinations to private/loopback/metadata IPs are shortenable | Medium | ACCEPTED RISK | `tests/test_security_redirect.py` | Accepted per product decision 2026-06-11; shortener intentionally allows any http(s) host |
-| F5 | Redirect cache could serve a deleted link | Low | OPEN | `tests/test_security_redirect.py` | Deletion invalidates cache; regression-locked by test |
+| F5 | Redirect cache could serve a deleted link | Low | VERIFIED OK | `tests/test_security_redirect.py` | Deletion invalidates cache (link_service.delete_link → cache.invalidate); regression-locked by test_deleted_link_not_served_from_cache |
 | F6 | CI has no SAST / dependency / secret scanning gates | Medium | OPEN | n/a | Plan C |
+| F7 | `urlnorm` prepends `https://` to schemeless input, so `javascript:alert(1)` is stored as `https://javascript:alert(1)` (a malformed but non-executable destination) | Low | NOTED / ACCEPTED | `tests/test_security_redirect.py::test_schemeless_dangerous_token_is_coerced_to_https` | Not an XSS/script vector (resulting scheme is https, not javascript:). Discovered during testing 2026-06-11. Accepted as low risk; behavior locked by test. Future hardening could reject inputs whose pre-scheme token contains a colon. |
 
 ## Notes
 
