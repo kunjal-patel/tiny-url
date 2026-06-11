@@ -5,6 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    environment: str = "dev"                       # dev | staging | production
     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5433/urlshortener"
     redis_url: str = "redis://localhost:6380/0"
 
@@ -33,6 +34,23 @@ class Settings(BaseSettings):
 
     redirect_status_code: int = 302
     deactivated_retention_days: int = 90
+
+
+def validate_security_config(settings: "Settings") -> None:
+    """Refuse to start with insecure defaults outside development.
+
+    Raised problems are fatal in non-dev environments so a misconfigured
+    deploy fails fast instead of running with a known-weak secret.
+    """
+    if settings.environment == "dev":
+        return
+    problems: list[str] = []
+    if settings.jwt_secret == "dev-secret-change-me":
+        problems.append("jwt_secret is still the insecure default")
+    if settings.screening_fail_open:
+        problems.append("screening_fail_open must be False outside dev")
+    if problems:
+        raise RuntimeError("Insecure configuration: " + "; ".join(problems))
 
 
 @lru_cache

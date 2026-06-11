@@ -1,6 +1,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from app.core.config import get_settings, validate_security_config
 from app.core.exceptions import register_exception_handlers
 from app.db.redis.client import redis_client
 from app.db.postgres.session import SessionLocal
@@ -24,6 +25,7 @@ async def _click_flush_loop():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    validate_security_config(get_settings())
     task = asyncio.create_task(_click_flush_loop())
     try:
         yield
