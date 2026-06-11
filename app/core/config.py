@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     base_url: str = "http://localhost:8085"        # used to build short URLs + anti-loop check
     own_domains: list[str] = ["localhost", "localhost:8085"]
     trust_forwarded_for: bool = False              # only trust XFF behind a known proxy
+    trusted_proxy_count: int = 0                   # # of trusted proxies in front of the app
 
     jwt_secret: str = "dev-secret-change-me"
     jwt_algorithm: str = "HS256"

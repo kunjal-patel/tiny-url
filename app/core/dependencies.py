@@ -14,13 +14,25 @@ async def get_limiter(redis: Redis = Depends(get_redis)) -> RateLimiter:
     return RateLimiter(redis)
 
 
+def _resolve_client_ip(xff: str | None, peer: str, *, trust: bool, proxy_count: int) -> str:
+    if trust and xff:
+        parts = [p.strip() for p in xff.split(",") if p.strip()]
+        if parts:
+            # Take the entry the closest trusted proxy observed: count from the right.
+            idx = min(max(proxy_count, 1), len(parts))
+            return parts[-idx]
+    return peer
+
+
 def client_ip(request: Request) -> str:
     settings = get_settings()
-    if settings.trust_forwarded_for:
-        fwd = request.headers.get("x-forwarded-for")
-        if fwd:
-            return fwd.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    peer = request.client.host if request.client else "unknown"
+    return _resolve_client_ip(
+        request.headers.get("x-forwarded-for"),
+        peer,
+        trust=settings.trust_forwarded_for,
+        proxy_count=settings.trusted_proxy_count,
+    )
 
 
 async def optional_user(
