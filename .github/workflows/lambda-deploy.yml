@@ -1,0 +1,72 @@
+name: lambda-deploy
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy-lambda:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_LAMBDA_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push the Lambda image
+        run: |
+          docker build -f Dockerfile.lambda \
+            -t "${{ vars.ECR_LAMBDA_REPO }}:${{ github.sha }}" \
+            -t "${{ vars.ECR_LAMBDA_REPO }}:latest" .
+          docker push "${{ vars.ECR_LAMBDA_REPO }}:${{ github.sha }}"
+          docker push "${{ vars.ECR_LAMBDA_REPO }}:latest"
+
+      - name: Update web Lambda to the new image
+        run: |
+          aws lambda update-function-code \
+            --function-name "${{ vars.WEB_LAMBDA_NAME }}" \
+            --image-uri "${{ vars.ECR_LAMBDA_REPO }}:${{ github.sha }}"
+          aws lambda wait function-updated --function-name "${{ vars.WEB_LAMBDA_NAME }}"
+
+      - name: Update flush Lambda to the new image
+        run: |
+          aws lambda update-function-code \
+            --function-name "${{ vars.FLUSH_LAMBDA_NAME }}" \
+            --image-uri "${{ vars.ECR_LAMBDA_REPO }}:${{ github.sha }}"
+          aws lambda wait function-updated --function-name "${{ vars.FLUSH_LAMBDA_NAME }}"
+
+      - name: Run database migrations (temporary command override on flush)
+        run: |
+          aws lambda update-function-configuration \
+            --function-name "${{ vars.FLUSH_LAMBDA_NAME }}" \
+            --image-config '{"Command":["app.lambda_flush.migrate"]}'
+          aws lambda wait function-updated --function-name "${{ vars.FLUSH_LAMBDA_NAME }}"
+          aws lambda invoke --function-name "${{ vars.FLUSH_LAMBDA_NAME }}" \
+            --payload '{}' --cli-binary-format raw-in-base64-out /tmp/migrate.json
+          cat /tmp/migrate.json
+          aws lambda update-function-configuration \
+            --function-name "${{ vars.FLUSH_LAMBDA_NAME }}" \
+            --image-config '{"Command":["app.lambda_flush.handler"]}'
+          aws lambda wait function-updated --function-name "${{ vars.FLUSH_LAMBDA_NAME }}"
+
+      - name: Build and deploy the SPA
+        run: |
+          cd frontend && npm ci && npm run build && cd ..
+          aws s3 sync frontend/dist/ "s3://${{ vars.SPA_BUCKET }}/" --delete
+
+      - name: Invalidate CloudFront
+        run: |
+          DIST_ID=$(aws cloudfront list-distributions \
+            --query "DistributionList.Items[?contains(Comment, 'url-shortener-lambda')].Id | [0]" \
+            --output text)
+          aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*"
