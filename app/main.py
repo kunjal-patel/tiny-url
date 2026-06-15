@@ -1,4 +1,5 @@
 import asyncio
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from app.core.config import get_settings, validate_security_config
@@ -23,14 +24,27 @@ async def _click_flush_loop():
         await flush_clicks_safe(_flush_once)
 
 
+def run_background_flush() -> bool:
+    """Whether to run the in-process periodic flush loop.
+
+    Disabled under Lambda (RUN_BACKGROUND_FLUSH=0) because Lambda freezes the
+    execution environment between invocations; the flush runs as a separate
+    EventBridge-scheduled function instead. Defaults to enabled for uvicorn/ECS.
+    """
+    return os.getenv("RUN_BACKGROUND_FLUSH", "1") != "0"
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     validate_security_config(get_settings())
-    task = asyncio.create_task(_click_flush_loop())
+    task = None
+    if run_background_flush():
+        task = asyncio.create_task(_click_flush_loop())
     try:
         yield
     finally:
-        task.cancel()
+        if task is not None:
+            task.cancel()
 
 
 app = FastAPI(title="URL Shortener", lifespan=lifespan)
