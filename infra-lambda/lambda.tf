@@ -5,7 +5,8 @@ locals {
   # the resolved values here so the app gets plain env vars (config.py reads these).
   common_env = {
     ENVIRONMENT          = "production"
-    RUN_BACKGROUND_FLUSH = "0" # never run the in-process loop under Lambda
+    RUN_BACKGROUND_FLUSH = "0"     # never run the in-process loop under Lambda
+    SCREENING_FAIL_OPEN  = "false" # validate_security_config rejects fail-open outside dev
     DATABASE_URL         = aws_ssm_parameter.database_url.value
     ALEMBIC_DATABASE_URL = aws_ssm_parameter.alembic_database_url.value
     REDIS_URL            = aws_ssm_parameter.redis_url.value

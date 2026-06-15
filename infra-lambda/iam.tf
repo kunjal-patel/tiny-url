@@ -95,12 +95,37 @@ data "aws_iam_policy_document" "github_deploy" {
     resources = ["*"]
   }
 
-  # Update both functions to the freshly pushed image + invoke migrate.
+  # Update both functions to the freshly pushed image, swap the migrate command,
+  # wait for updates, and invoke migrate.
   statement {
     actions = [
       "lambda:UpdateFunctionCode",
+      "lambda:UpdateFunctionConfiguration",
       "lambda:GetFunction",
+      "lambda:GetFunctionConfiguration",
       "lambda:InvokeFunction",
+    ]
+    resources = ["*"]
+  }
+
+  # Sync the built SPA to the S3 bucket (aws s3 sync --delete).
+  statement {
+    actions = [
+      "s3:PutObject",
+      "s3:DeleteObject",
+      "s3:ListBucket",
+    ]
+    resources = [
+      aws_s3_bucket.spa.arn,
+      "${aws_s3_bucket.spa.arn}/*",
+    ]
+  }
+
+  # Find the distribution and invalidate it after a deploy.
+  statement {
+    actions = [
+      "cloudfront:ListDistributions",
+      "cloudfront:CreateInvalidation",
     ]
     resources = ["*"]
   }
