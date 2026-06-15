@@ -1,10 +1,9 @@
-import os
 import importlib
 
 
-def test_health_through_mangum_handler():
+def test_health_through_mangum_handler(monkeypatch):
     """The Mangum-wrapped handler returns 200 for GET /health via an API-Gateway-v2 event."""
-    os.environ["RUN_BACKGROUND_FLUSH"] = "0"  # don't start the asyncio loop under test
+    monkeypatch.setenv("RUN_BACKGROUND_FLUSH", "0")  # don't start the asyncio loop under test
     lambda_web = importlib.import_module("app.lambda_web")
 
     event = {
@@ -23,8 +22,8 @@ def test_health_through_mangum_handler():
     assert "ok" in resp["body"]
 
 
-def test_background_loop_skipped_when_disabled():
+def test_background_loop_skipped_when_disabled(monkeypatch):
     """main.run_background_flush() is False when RUN_BACKGROUND_FLUSH=0."""
-    os.environ["RUN_BACKGROUND_FLUSH"] = "0"
+    monkeypatch.setenv("RUN_BACKGROUND_FLUSH", "0")
     main = importlib.reload(importlib.import_module("app.main"))
     assert main.run_background_flush() is False
