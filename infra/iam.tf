@@ -1,63 +1,22 @@
+# GitHub Actions OIDC provider (one per account; create if absent).
 data "aws_caller_identity" "current" {}
 
-# ---------- ECS task execution role ----------
-data "aws_iam_policy_document" "ecs_assume" {
-  statement {
-    actions = ["sts:AssumeRole"]
-    principals {
-      type        = "Service"
-      identifiers = ["ecs-tasks.amazonaws.com"]
-    }
-  }
+data "tls_certificate" "github" {
+  url = "https://token.actions.githubusercontent.com/.well-known/openid-configuration"
 }
 
-resource "aws_iam_role" "ecs_execution" {
-  name               = "${var.project_name}-ecs-execution"
-  assume_role_policy = data.aws_iam_policy_document.ecs_assume.json
+resource "aws_iam_openid_connect_provider" "github" {
+  url             = "https://token.actions.githubusercontent.com"
+  client_id_list  = ["sts.amazonaws.com"]
+  thumbprint_list = [data.tls_certificate.github.certificates[0].sha1_fingerprint]
 }
 
-resource "aws_iam_role_policy_attachment" "ecs_execution_managed" {
-  role       = aws_iam_role.ecs_execution.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
-}
-
-# Allow the execution role to read the SSM parameters injected as container secrets.
-data "aws_iam_policy_document" "ssm_read" {
-  statement {
-    actions = ["ssm:GetParameters"]
-    resources = [
-      aws_ssm_parameter.database_url.arn,
-      aws_ssm_parameter.alembic_database_url.arn,
-      aws_ssm_parameter.redis_url.arn,
-      aws_ssm_parameter.base_url.arn,
-      aws_ssm_parameter.jwt_secret.arn,
-    ]
-  }
-}
-
-resource "aws_iam_role_policy" "ecs_execution_ssm" {
-  name   = "${var.project_name}-ssm-read"
-  role   = aws_iam_role.ecs_execution.id
-  policy = data.aws_iam_policy_document.ssm_read.json
-}
-
-# ---------- ECS task role (runtime identity) ----------
-resource "aws_iam_role" "ecs_task" {
-  name               = "${var.project_name}-ecs-task"
-  assume_role_policy = data.aws_iam_policy_document.ecs_assume.json
-}
-
-# ---------- GitHub OIDC deploy role ----------
-data "aws_iam_openid_connect_provider" "github" {
-  url = "https://token.actions.githubusercontent.com"
-}
-
-data "aws_iam_policy_document" "github_assume" {
+data "aws_iam_policy_document" "deploy_assume" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
     principals {
       type        = "Federated"
-      identifiers = [data.aws_iam_openid_connect_provider.github.arn]
+      identifiers = [aws_iam_openid_connect_provider.github.arn]
     }
     condition {
       test     = "StringEquals"
@@ -72,38 +31,51 @@ data "aws_iam_policy_document" "github_assume" {
   }
 }
 
-resource "aws_iam_role" "github_deploy" {
-  name               = "${var.project_name}-github-deploy"
-  assume_role_policy = data.aws_iam_policy_document.github_assume.json
+resource "aws_iam_role" "deploy" {
+  name               = "${var.project_name}-gha-deploy"
+  assume_role_policy = data.aws_iam_policy_document.deploy_assume.json
 }
 
-data "aws_iam_policy_document" "github_deploy" {
-  # Push images to ECR.
+data "aws_iam_policy_document" "deploy_perms" {
   statement {
-    actions = [
-      "ecr:GetAuthorizationToken",
-      "ecr:BatchCheckLayerAvailability",
-      "ecr:CompleteLayerUpload",
-      "ecr:InitiateLayerUpload",
-      "ecr:PutImage",
-      "ecr:UploadLayerPart",
-      "ecr:BatchGetImage",
-    ]
+    sid       = "EcrAuth"
+    actions   = ["ecr:GetAuthorizationToken"]
     resources = ["*"]
   }
-
-  # Trigger a rolling ECS deploy.
   statement {
+    sid = "EcrPush"
     actions = [
-      "ecs:UpdateService",
-      "ecs:DescribeServices",
+      "ecr:BatchCheckLayerAvailability", "ecr:CompleteLayerUpload",
+      "ecr:InitiateLayerUpload", "ecr:PutImage", "ecr:UploadLayerPart",
+      "ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer",
     ]
-    resources = ["*"]
+    resources = [for r in aws_ecr_repository.this : r.arn]
+  }
+  statement {
+    sid       = "EksDescribe"
+    actions   = ["eks:DescribeCluster"]
+    resources = [module.eks.cluster_arn]
   }
 }
 
-resource "aws_iam_role_policy" "github_deploy" {
-  name   = "${var.project_name}-github-deploy"
-  role   = aws_iam_role.github_deploy.id
-  policy = data.aws_iam_policy_document.github_deploy.json
+resource "aws_iam_role_policy" "deploy" {
+  name   = "${var.project_name}-gha-deploy"
+  role   = aws_iam_role.deploy.id
+  policy = data.aws_iam_policy_document.deploy_perms.json
+}
+
+# Grant the deploy role admin on the cluster so helm/kubectl work.
+resource "aws_eks_access_entry" "deploy" {
+  cluster_name  = module.eks.cluster_name
+  principal_arn = aws_iam_role.deploy.arn
+  type          = "STANDARD"
+}
+
+resource "aws_eks_access_policy_association" "deploy" {
+  cluster_name  = module.eks.cluster_name
+  principal_arn = aws_iam_role.deploy.arn
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+  access_scope {
+    type = "cluster"
+  }
 }
