@@ -16,6 +16,23 @@ spec:
     spec:
       serviceAccountName: {{ include "us.serviceAccountName" . }}
       restartPolicy: Never
+      initContainers:
+        - name: wait-for-secret
+          image: {{ include "us.appImage" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - |
+              for i in $(seq 1 60); do
+                if [ -n "$DATABASE_URL" ]; then echo "secret present"; exit 0; fi
+                echo "waiting for url-shortener-config secret ($i)"; sleep 5
+              done
+              echo "timed out waiting for secret"; exit 1
+          envFrom:
+            - secretRef:
+                name: {{ .Values.projectName }}-config
+                optional: true
       containers:
         - name: migrate
           image: {{ include "us.appImage" . }}

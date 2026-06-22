@@ -40,11 +40,10 @@ scripts/validate-env.sh
 
 ## Wiring a real deploy target
 
-The **deploy** job's `Deploy` step is currently a placeholder (no host is provisioned for
-this POC). The image is already published to GHCR and the four config keys are validated and
-available as env vars in that step. Replace the placeholder with your real deploy command, e.g.
-SSH to a host and `docker compose pull && docker compose up -d`, or `flyctl deploy`. No other
-part of the pipeline needs to change.
+The **deploy** job runs `helm upgrade --install` against the EKS cluster (see the
+"EKS Deployment" section below for the full workflow). It assumes the GitHub OIDC
+deploy role, updates kubeconfig, and rolls out the Helm release pinned to the built
+image's git SHA.
 
 ## EKS Deployment
 
