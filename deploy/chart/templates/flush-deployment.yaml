@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.projectName }}-flush
+  namespace: {{ .Values.namespace }}
+spec:
+  replicas: {{ .Values.flush.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Values.projectName }}-flush
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.projectName }}-flush
+    spec:
+      serviceAccountName: {{ include "us.serviceAccountName" . }}
+      containers:
+        - name: flush
+          image: {{ include "us.appImage" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+          env:
+            - name: RUN_BACKGROUND_FLUSH
+              value: "1"
+            - name: ENVIRONMENT
+              value: {{ .Values.env.ENVIRONMENT | quote }}
+            - name: SCREENING_FAIL_OPEN
+              value: {{ .Values.env.SCREENING_FAIL_OPEN | quote }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.projectName }}-config
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
