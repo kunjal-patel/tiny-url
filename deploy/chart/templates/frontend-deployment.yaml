@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.projectName }}-frontend
+  namespace: {{ .Values.namespace }}
+spec:
+  replicas: {{ .Values.frontend.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Values.projectName }}-frontend
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.projectName }}-frontend
+    spec:
+      serviceAccountName: {{ include "us.serviceAccountName" . }}
+      containers:
+        - name: nginx
+          image: {{ include "us.frontendImage" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+        - name: app
+          image: {{ include "us.appImage" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+          env:
+            - name: RUN_BACKGROUND_FLUSH
+              value: "0"
+            - name: ENVIRONMENT
+              value: {{ .Values.env.ENVIRONMENT | quote }}
+            - name: SCREENING_FAIL_OPEN
+              value: {{ .Values.env.SCREENING_FAIL_OPEN | quote }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.projectName }}-config
