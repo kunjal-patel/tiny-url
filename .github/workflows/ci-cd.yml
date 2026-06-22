@@ -169,22 +169,44 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
-    env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      REDIS_URL: ${{ secrets.REDIS_URL }}
-      BASE_URL: ${{ secrets.BASE_URL }}
-      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
 
-      - name: Validate deployment config (the .env contract)
-        run: bash scripts/validate-env.sh
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_EKS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
 
-      - name: Deploy
+      - name: Set up kubectl context
         run: |
-          echo "Deploying ghcr.io/${{ github.repository }}:${{ github.sha }}"
-          # PLACEHOLDER: no target host is provisioned for this POC.
-          # Replace this step with the real deploy, e.g. SSH + `docker compose pull && up -d`,
-          # or `flyctl deploy`, etc. The image is already published to GHCR by the build job,
-          # and the four required config keys above are validated and available as env vars.
-          echo "Deploy step is a placeholder — image is published; wire a target host here."
+          aws eks update-kubeconfig --name "${{ vars.EKS_CLUSTER_NAME }}" --region "${{ vars.AWS_REGION }}"
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.15.2
+
+      - name: Ensure namespace exists
+        run: kubectl create namespace url-shortener --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Deploy with Helm
+        run: |
+          REGISTRY=$(aws ecr get-authorization-token --query 'authorizationData[0].proxyEndpoint' --output text | sed 's#https://##')
+          helm upgrade --install url-shortener deploy/chart \
+            --namespace url-shortener \
+            --set image.appRepository="$REGISTRY/${{ vars.ECR_APP_REPO }}" \
+            --set image.frontendRepository="$REGISTRY/${{ vars.ECR_FRONTEND_REPO }}" \
+            --set image.tag="${{ github.sha }}" \
+            --set serviceAccount.roleArn="${{ vars.APP_IRSA_ROLE_ARN }}" \
+            --set externalSecrets.region="${{ vars.AWS_REGION }}" \
+            --set ingress.certificateArn="${{ vars.ACM_CERTIFICATE_ARN }}" \
+            --wait --timeout 10m
+
+      - name: Show rollout status
+        run: |
+          kubectl -n url-shortener rollout status deployment/url-shortener-web
+          kubectl -n url-shortener rollout status deployment/url-shortener-frontend

@@ -45,3 +45,29 @@ this POC). The image is already published to GHCR and the four config keys are v
 available as env vars in that step. Replace the placeholder with your real deploy command, e.g.
 SSH to a host and `docker compose pull && docker compose up -d`, or `flyctl deploy`. No other
 part of the pipeline needs to change.
+
+## EKS Deployment
+
+Infrastructure lives in `infra/` (Terraform) and `deploy/chart/` (Helm).
+
+### One-time setup
+1. `AWS_REGION=ap-south-1 STATE_BUCKET=<unique> ./infra/bootstrap.sh`
+2. Fill `bucket`/`region` in `infra/versions.tf` backend block.
+3. `cp infra/terraform.tfvars.example infra/terraform.tfvars` and fill values.
+4. `cd infra && terraform init && terraform apply`
+5. Note outputs: `cluster_name`, `ecr_app_url`, `ecr_frontend_url`, `app_irsa_role_arn`, `github_deploy_role_arn`.
+6. Set GitHub repo **variables** (Settings → Secrets and variables → Actions → Variables):
+   - `AWS_REGION`, `AWS_EKS_DEPLOY_ROLE_ARN` (= github_deploy_role_arn),
+     `EKS_CLUSTER_NAME` (= cluster_name), `ECR_APP_REPO` (= `url-shortener-app`),
+     `ECR_FRONTEND_REPO` (= `url-shortener-frontend`), `APP_IRSA_ROLE_ARN` (= app_irsa_role_arn),
+     `ACM_CERTIFICATE_ARN` (optional).
+
+### Per-release
+Pushing to `main` runs CI → builds both images to ECR (tagged by git SHA) →
+`helm upgrade --install`. The migrate Job (Helm pre-upgrade hook) runs
+`alembic upgrade head` before pods roll.
+
+### First-install secret race
+If the migrate Job fails on the very first install because `url-shortener-config`
+doesn't exist yet, wait for External Secrets to sync (`kubectl -n url-shortener get
+secret url-shortener-config`) and re-run the deploy.
