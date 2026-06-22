@@ -1,7 +1,5 @@
 locals {
-  # app/core/config.py expects the asyncpg driver for runtime DB access.
-  database_url = "postgresql+asyncpg://${var.db_username}:${var.db_password}@${aws_db_instance.main.address}:5432/${var.db_name}"
-  # Alembic in the Dockerfile uses the sync psycopg2 driver.
+  database_url         = "postgresql+asyncpg://${var.db_username}:${var.db_password}@${aws_db_instance.main.address}:5432/${var.db_name}"
   alembic_database_url = "postgresql+psycopg2://${var.db_username}:${var.db_password}@${aws_db_instance.main.address}:5432/${var.db_name}"
   redis_url            = "redis://${aws_elasticache_replication_group.main.primary_endpoint_address}:6379/0"
 }
