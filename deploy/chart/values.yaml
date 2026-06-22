@@ -1,0 +1,32 @@
+projectName: url-shortener
+namespace: url-shortener
+
+image:
+  appRepository: ""       # e.g. 123.dkr.ecr.ap-south-1.amazonaws.com/url-shortener-app
+  frontendRepository: ""  # e.g. 123.dkr.ecr.ap-south-1.amazonaws.com/url-shortener-frontend
+  tag: latest
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  # Set to the app_irsa_role_arn terraform output.
+  roleArn: ""
+
+env:
+  ENVIRONMENT: production
+  SCREENING_FAIL_OPEN: "false"
+
+externalSecrets:
+  region: ap-south-1
+  # SSM parameter paths (created by infra/secrets.tf).
+  paramPrefix: /url-shortener
+
+ingress:
+  host: ""                # optional; empty = match all hosts
+  certificateArn: ""      # ACM cert ARN; empty = HTTP only
+
+web:
+  replicas: 2
+flush:
+  replicas: 1
+frontend:
+  replicas: 2
