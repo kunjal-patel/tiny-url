@@ -3,10 +3,11 @@ import { LinkOut } from '../api/types';
 interface Props {
   links: LinkOut[];
   onDeactivate: (id: number) => void;
+  onReactivate: (id: number) => void;
   onDelete: (id: number) => void;
 }
 
-export function LinkTable({ links, onDeactivate, onDelete }: Props) {
+export function LinkTable({ links, onDeactivate, onReactivate, onDelete }: Props) {
   if (links.length === 0) return <p className="empty">No links yet. Shorten one above to get started.</p>;
   return (
     <div className="table-wrap">
@@ -31,14 +32,15 @@ export function LinkTable({ links, onDeactivate, onDelete }: Props) {
               <td><span className={`badge ${l.status}`}>{l.status}</span></td>
               <td>
                 <div className="row-actions">
-                  <button
-                    type="button"
-                    className="secondary small"
-                    onClick={() => onDeactivate(l.id)}
-                    disabled={l.status === 'deactivated'}
-                  >
-                    Deactivate
-                  </button>
+                  {l.status === 'deactivated' ? (
+                    <button type="button" className="secondary small" onClick={() => onReactivate(l.id)}>
+                      Reactivate
+                    </button>
+                  ) : (
+                    <button type="button" className="secondary small" onClick={() => onDeactivate(l.id)}>
+                      Deactivate
+                    </button>
+                  )}
                   <button type="button" className="danger small" onClick={() => onDelete(l.id)}>Delete</button>
                 </div>
               </td>

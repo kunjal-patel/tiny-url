@@ -54,4 +54,20 @@ describe('DashboardPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /deactivate/i }));
     expect(await screen.findByText(/deactivated/i)).toBeInTheDocument();
   });
+
+  it('reactivates a deactivated link from the table', async () => {
+    renderDash();
+    await userEvent.type(screen.getByLabelText(/long url/i), 'https://revive.example');
+    await userEvent.click(screen.getByRole('button', { name: /^shorten$/i }));
+    await screen.findByText('https://revive.example');
+
+    await userEvent.click(screen.getByRole('button', { name: /deactivate/i }));
+    // Once deactivated, a Reactivate button appears in its place.
+    const reactivateBtn = await screen.findByRole('button', { name: /reactivate/i });
+    await userEvent.click(reactivateBtn);
+
+    // Status badge returns to active and the Deactivate button comes back.
+    expect(await screen.findByText(/^active$/i)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /deactivate/i })).toBeInTheDocument();
+  });
 });

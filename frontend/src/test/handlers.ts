@@ -75,6 +75,13 @@ export const handlers = [
     return HttpResponse.json(link, { status: 200 });
   }),
 
+  http.post('/api/links/:id/reactivate', ({ params }) => {
+    const link = links.find((l) => l.id === Number(params.id));
+    if (!link) return HttpResponse.json({ error: 'not_found', message: 'Not found.' }, { status: 404 });
+    link.status = 'active';
+    return HttpResponse.json(link, { status: 200 });
+  }),
+
   http.delete('/api/links/:id', ({ params }) => {
     links = links.filter((l) => l.id !== Number(params.id));
     return new HttpResponse(null, { status: 204 });

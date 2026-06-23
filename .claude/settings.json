@@ -1,0 +1,61 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/block-alembic-migration.sh",
+            "statusMessage": "Checking migration policy…"
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/block-env-access.sh",
+            "statusMessage": "Checking .env access policy…"
+          }
+        ]
+      },
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/block-env-access.sh",
+            "statusMessage": "Checking .env access policy…"
+          }
+        ]
+      },
+      {
+        "matcher": "Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/block-env-access.sh",
+            "statusMessage": "Checking .env access policy…"
+          }
+        ]
+      },
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/block-env-access.sh",
+            "statusMessage": "Checking .env access policy…"
+          }
+        ]
+      },
+      {
+        "matcher": "Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/block-env-access.sh",
+            "statusMessage": "Checking .env access policy…"
+          }
+        ]
+      }
+    ]
+  }
+}

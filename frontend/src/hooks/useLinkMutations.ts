@@ -10,6 +10,14 @@ export function useDeactivateLink() {
   });
 }
 
+export function useReactivateLink() {
+  const qc = useQueryClient();
+  return useMutation<LinkOut, Error, number>({
+    mutationFn: (id) => apiFetch<LinkOut>(`/api/links/${id}/reactivate`, { method: 'POST', auth: true }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['links'] }),
+  });
+}
+
 export function useDeleteLink() {
   const qc = useQueryClient();
   return useMutation<void, Error, number>({

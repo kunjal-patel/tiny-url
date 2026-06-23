@@ -5,7 +5,7 @@ import { SearchBar } from '../components/SearchBar';
 import { Pagination } from '../components/Pagination';
 import { LinkTable } from '../components/LinkTable';
 import { useLinks } from '../hooks/useLinks';
-import { useDeactivateLink, useDeleteLink } from '../hooks/useLinkMutations';
+import { useDeactivateLink, useReactivateLink, useDeleteLink } from '../hooks/useLinkMutations';
 
 const PAGE_SIZE = 10;
 
@@ -15,6 +15,7 @@ export function DashboardPage() {
   const queryClient = useQueryClient();
   const { data, isLoading } = useLinks(query, page, PAGE_SIZE);
   const deactivate = useDeactivateLink();
+  const reactivate = useReactivateLink();
   const del = useDeleteLink();
 
   function refresh() {
@@ -47,6 +48,7 @@ export function DashboardPage() {
           <LinkTable
             links={data?.items ?? []}
             onDeactivate={(id) => deactivate.mutate(id)}
+            onReactivate={(id) => reactivate.mutate(id)}
             onDelete={(id) => del.mutate(id)}
           />
           <Pagination page={page} total={data?.total ?? 0} pageSize={PAGE_SIZE} onPage={setPage} />
