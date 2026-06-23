@@ -6,7 +6,20 @@
 
 **Architecture:** A single Terraform root module in `infra/` provisions a VPC (reused from the ECS module nearly verbatim), an EKS cluster with one managed node group in private subnets, RDS PostgreSQL 16 and ElastiCache Redis 7.1 (reused), ECR repos, SSM SecureString secrets, the AWS Load Balancer Controller and External Secrets Operator (via Helm provider), and a GitHub OIDC deploy role. Application workloads ship as a Helm chart in `deploy/chart/`: a `web` Deployment (uvicorn), a `flush` Deployment (5s in-process loop), a `frontend` Deployment running app+nginx as a two-container pod (so `frontend/nginx.prod.conf`'s `127.0.0.1:8000` upstream works unchanged), a migrate Job as a Helm pre-upgrade hook, Services, and an ALB Ingress. CI builds two images to ECR tagged by git SHA and runs `helm upgrade --install`.
 
-**Tech Stack:** Terraform >= 1.7.0, AWS provider ~> 5.0, `terraform-aws-modules/eks/aws` ~> 20.0, Helm 3, External Secrets Operator, AWS Load Balancer Controller, GitHub Actions with OIDC, Python 3.12 / FastAPI / uvicorn app, React/nginx frontend. Region `ap-south-1`.
+**Tech Stack:** Terraform >= 1.10.0, AWS provider ~> 5.0, `terraform-aws-modules/eks/aws` ~> 20.0, Helm 3, External Secrets Operator, AWS Load Balancer Controller, GitHub Actions with OIDC, Python 3.12 / FastAPI / uvicorn app, React/nginx frontend. Region `ap-south-1`.
+
+---
+
+## Corrections applied during execution
+
+The plan was executed end-to-end via subagent-driven development. Four corrections were made to the task snippets below where the original plan was wrong or fragile; the shipped code reflects the corrected forms:
+
+1. **Task 1 — `required_version` is `>= 1.10.0`, not `>= 1.7.0`.** The S3 backend `use_lockfile` argument is a Terraform 1.10 feature; the looser constraint would let `terraform init` error on 1.7–1.9. Also broadened `infra/.gitignore` to ignore `*.tfvars` (except `!*.tfvars.example`) rather than only `terraform.tfvars`.
+2. **Task 3 sequencing — stale ECS `outputs.tf` must be neutralized before `validate` passes.** Removing the ECS files left `outputs.tf` referencing deleted resources; it was stubbed early and fully rewritten in Task 8. (Task 8's `iam.tf` also retains `data "aws_caller_identity" "current" {}` because `irsa.tf` depends on it.)
+3. **Task 8 — the GitHub OIDC provider is a `data` lookup, not a `resource`.** The provider is account-wide and already exists (the prior Lambda OIDC setup created it); creating it as a resource fails `apply` with `EntityAlreadyExists`. The `data "tls_certificate"`/thumbprint is therefore unnecessary and was dropped.
+4. **Task 14 — first-install ordering fix (deterministic, not a "race").** Helm runs all pre-install hooks before ordinary resources, so the migrate Job's `url-shortener-config` secret would never exist on a clean install. Fix: the SecretStore + ExternalSecret are themselves `pre-install,pre-upgrade` hooks at `hook-weight: "-5"` (before the migrate Job at `"0"`), and the migrate Job has an `initContainer` that polls (with an `optional: true` secretRef) until the secret is materialized by External Secrets.
+
+Accepted POC tradeoffs (noted, not changed): public EKS API endpoint, deploy role granted `AmazonEKSClusterAdminPolicy`, `kms:Decrypt` on `*`, single NAT gateway, single-node Redis.
 
 ---
 
